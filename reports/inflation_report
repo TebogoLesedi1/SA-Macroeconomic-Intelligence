@@ -1,0 +1,311 @@
+# SA Macroeconomic Intelligence
+## Inflation, Monetary Policy & Exchange Rate Analysis
+
+**Author:** Tebogo Lesedi  
+**Platform:** Microsoft Fabric  
+**Lakehouse:** `lh_sa_macro`  
+**Schema:** `dbo`  
+**Repository:** [SA-Macroeconomic-Intelligence](https://github.com/TebogoLesedi1/SA-Macroeconomic-Intelligence)  
+**Report Date:** 30 November 2026
+
+---
+
+## 1. Executive Summary
+
+This report documents the data engineering architecture, analytical methodology and short-term inflation forecasting results of the SA Macroeconomic Intelligence project.
+
+Using historical South African macroeconomic data, including the Consumer Price Index (CPI), South African Reserve Bank (SARB) repo and prime interest rates, and ZAR/USD exchange rates, the project implements a Medallion Lakehouse architecture in Microsoft Fabric using the `lh_sa_macro` Lakehouse.
+
+The study investigates whether lagged exchange rate and monetary policy variables improve one-step-ahead forecasts of South African headline inflation (`cpi_yoy_pct`) compared with forecasts based on historical inflation alone.
+
+Forecasting experiments were conducted across 61 chronological test observations using a persistence baseline, Ridge regression and HistGradientBoostingRegressor (HistGBR).
+
+The results show that the simple one-month persistence baseline, using the previous month's headline inflation (`cpi_lag1m`), achieved the lowest forecasting error:
+
+| Metric | Persistence Baseline |
+|---|---:|
+| Test observations | 61 |
+| MAE | 0.3082 |
+| RMSE | 0.4016 |
+| MSE | 0.1613 |
+
+The persistence baseline outperformed all six supervised model configurations.
+
+Among the supervised algorithms, Ridge regression consistently achieved lower MAE and RMSE than HistGBR across all three feature configurations.
+
+Furthermore, incorporating exchange rate and repo rate variables did not improve forecasting performance under the current model specifications.
+
+These findings highlight the predictive strength of historical inflation at short forecasting horizons and provide a foundation for further investigation into longer-term monetary policy transmission and exchange rate pass-through effects.
+
+---
+
+## 2. Research Scope and Questions
+
+The project investigates six research questions concerning South African macroeconomic dynamics and short-term inflation predictability.
+
+1. How has South African headline inflation evolved over time?
+2. What relationship exists between rand depreciation and changes in consumer inflation?
+3. How have changes in the SARB repo rate coincided with inflation movements?
+4. Are there observable lagged relationships between exchange rate movements, interest rates and inflation?
+5. How does monetary policy interact with inflation across different economic periods?
+6. Can exchange rate and interest rate variables improve inflation forecasts compared with models using historical inflation alone?
+
+### Inflation Targeting Regime
+
+The study accounts for South Africa's transition from its historical inflation-target range to a revised point target.
+
+| Period | Inflation Target |
+|---|---|
+| February 2000 – 11 November 2025 | 3%–6% |
+| From 12 November 2025 | 3% point target, with a ±1 percentage point tolerance band |
+
+The applicable target regime is considered when interpreting historical inflation performance.
+
+---
+
+## 3. Data Architecture and Medallion Pipeline
+
+All ingestion, transformation, dimensional modelling and forecasting outputs are persisted as Delta tables in the Microsoft Fabric `lh_sa_macro` Lakehouse using the `dbo` schema.
+
+The project follows a Medallion Architecture consisting of Bronze, Silver and Gold layers, followed by econometric analysis and forecasting.
+
+| Layer / Stage | Notebook | Key Tables / Outputs |
+|---|---|---|
+| Bronze Ingestion | `notebooks/bronze_layer/01_ingest_sa_macro_bronze.ipynb` | `bronze_cpi`, `bronze_repo_rate`, `bronze_zar_usd_detail`, `bronze_zar_usd_full` |
+| Silver Transformation | `notebooks/silver_layer/02_silver_transformation.ipynb` | `silver_cpi`, `silver_repo_rate`, `silver_exchange_rate` |
+| Gold Star Schema | `notebooks/gold_layer/03_gold_modelling.ipynb` | `gold_dim_date`, `gold_fact_macro_monthly` |
+| Econometric Analysis | `notebooks/econometric_analysis/04_econometric_analysis.ipynb` | Exploratory analysis and lagged pass-through diagnostics |
+| Inflation Forecasting | `notebooks/forecasting/05_inflation_forecasting.ipynb` | `gold_inflation_forecasts`, `gold_inflation_model_metrics` |
+
+### 3.1 Bronze Layer: Data Ingestion
+
+The Bronze Layer preserves raw source observations from Statistics South Africa, SARB and FRED/SARB exchange rate datasets.
+
+Responsibilities include:
+
+- Ingesting original macroeconomic datasets.
+- Preserving source observations.
+- Retaining ingestion metadata where available.
+- Persisting raw datasets as Delta tables.
+
+### 3.2 Silver Layer: Data Transformation
+
+The Silver Layer standardises and prepares the source datasets for analytical processing.
+
+Responsibilities include:
+
+- Standardising schemas and data types.
+- Removing duplicate records.
+- Normalising monthly dates using `year_month` and `month_start`.
+- Identifying missing observations.
+- Validating historical values.
+- Aligning the economic indicators to a common monthly frequency.
+
+### 3.3 Gold Layer: Dimensional Modelling
+
+The Gold Layer implements a Star Schema containing a date dimension and an integrated monthly macroeconomic fact table.
+
+Key analytical features include:
+
+- Month-on-month and year-on-year changes.
+- Three-month and six-month lagged variables.
+- Rolling averages.
+- Real repo rate calculations.
+- Monetary policy action indicators.
+- Inflation target status.
+- Exchange rate and monetary policy features.
+
+The resulting datasets support econometric analysis, forecasting and downstream Power BI reporting.
+
+---
+
+## 4. Forecasting Methodology and Model Specifications
+
+The forecasting experiment evaluates whether exchange rate and monetary policy variables improve one-step-ahead headline inflation predictions.
+
+### 4.1 Forecasting Target
+
+The target variable is:
+
+`cpi_yoy_pct`
+
+The forecasting objective is to predict the next month's headline inflation using information available before the forecast month.
+
+### 4.2 Leakage Prevention
+
+To prevent look-ahead leakage, predictor variables were restricted to historical observations available before the target month.
+
+Features included lagged observations such as:
+
+- One-month lags.
+- Two-month lags.
+- Three-month lags.
+- Six-month lags.
+- Historical rolling-window features.
+
+The models were evaluated using a chronological holdout containing 61 test observations.
+
+### 4.3 Model Configurations
+
+**Baseline: Persistence Forecast**
+
+Uses the previous month's headline inflation (`cpi_lag1m`) as the forecast for the next month.
+
+**Model A: CPI Only**
+
+Uses historical inflation lags and rolling CPI features.
+
+**Model B: CPI + Exchange Rate**
+
+Extends Model A by incorporating lagged ZAR/USD exchange rate percentage changes and rolling exchange rate features.
+
+**Model C: CPI + Exchange Rate + Repo Rate**
+
+Extends Model B with lagged SARB repo rate levels and basis-point rate changes.
+
+### 4.4 Algorithms
+
+Each supervised feature configuration was evaluated using two algorithms:
+
+- Ridge Regression: a regularised linear regression model.
+- HistGradientBoostingRegressor (HistGBR): a gradient-boosted tree model.
+
+### 4.5 Evaluation Metrics
+
+The models were assessed using:
+
+- Mean Absolute Error (MAE).
+- Root Mean Squared Error (RMSE).
+- Mean Squared Error (MSE).
+
+Lower values indicate smaller forecasting errors.
+
+---
+
+## 5. Forecasting Results and Metric Analysis
+
+The following table ranks the seven evaluated configurations by RMSE across the 61 chronological test observations.
+
+### 5.1 Model Performance Comparison
+
+| Rank | Model | Algorithm | Test Rows | MAE | RMSE | MSE | RMSE Change vs Baseline | % Change |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Persistence | Baseline | 61 | 0.3082 | 0.4016 | 0.1613 | 0.0000 | 0.00% |
+| 2 | Model A | Ridge | 61 | 0.3369 | 0.4361 | 0.1902 | +0.0345 | +8.59% |
+| 3 | Model B | Ridge | 61 | 0.3433 | 0.4685 | 0.2195 | +0.0669 | +16.66% |
+| 4 | Model A | HistGBR | 61 | 0.3939 | 0.4738 | 0.2245 | +0.0722 | +17.98% |
+| 5 | Model B | HistGBR | 61 | 0.3794 | 0.4757 | 0.2263 | +0.0741 | +18.45% |
+| 6 | Model C | Ridge | 61 | 0.3741 | 0.4773 | 0.2278 | +0.0757 | +18.85% |
+| 7 | Model C | HistGBR | 61 | 0.4000 | 0.4867 | 0.2369 | +0.0851 | +21.19% |
+
+### 5.2 Summary Statistics Across All Seven Configurations
+
+| Metric | Mean | Median | Standard Deviation | Minimum | Maximum |
+|---|---:|---:|---:|---:|---:|
+| MAE | 0.3623 | 0.3741 | 0.0336 | 0.3082 | 0.4000 |
+| RMSE | 0.4600 | 0.4738 | 0.0303 | 0.4016 | 0.4867 |
+| MSE | 0.2124 | 0.2245 | Not reported | 0.1613 | 0.2369 |
+
+The RMSE-to-MAE ratio ranged from approximately 1.203 for Model A using HistGBR to 1.365 for Model B using Ridge, with a mean of 1.273.
+
+This provides an additional perspective on the relative magnitude of larger forecasting errors.
+
+### 5.3 Key Empirical Findings
+
+**1. Persistence is a strong short-horizon benchmark.**
+
+The one-month persistence baseline achieved the lowest MAE and RMSE across all evaluated configurations.
+
+This is consistent with the relatively gradual month-to-month movement of year-on-year inflation, where the latest observed inflation rate can provide a strong short-term reference.
+
+**2. Ridge regression outperformed gradient boosting.**
+
+Ridge regression achieved lower MAE and RMSE than HistGBR across all three feature configurations.
+
+This suggests that, under the current specifications and sample size, regularised linear relationships provided more reliable out-of-sample forecasts than the gradient-boosted tree models.
+
+**3. Additional exchange rate and repo rate features did not improve forecasting accuracy.**
+
+Adding exchange rate variables increased RMSE relative to Model A for both algorithms.
+
+Similarly, adding repo rate features in Model C resulted in higher RMSE than the corresponding Model B configurations.
+
+This suggests that additional macroeconomic variables introduced estimation complexity without providing sufficient incremental predictive information at the one-month forecasting horizon.
+
+These findings are specific to the current model specifications and evaluation period. They do not establish that exchange rates or monetary policy are economically unrelated to inflation.
+
+---
+
+## 6. Limitations and Next Steps
+
+### 6.1 Limitations
+
+**Observational Data and Causality**
+
+The analysis uses historical observational data. Correlations, lagged relationships and forecasting performance do not independently establish causal economic mechanisms.
+
+**Omitted Supply and Global Shocks**
+
+South African inflation is also influenced by factors not currently included in the core model, including:
+
+- International oil prices.
+- Food supply conditions.
+- Electricity tariffs.
+- Global financial conditions.
+- International interest rate movements.
+- Supply-chain disruptions.
+
+These factors may influence inflation independently of the selected exchange rate and monetary policy variables.
+
+**Single Holdout Window**
+
+The forecasting results reflect one chronological train/test split. Performance may vary across different economic regimes and forecasting horizons.
+
+**Short-Horizon Forecasting**
+
+The current experiment focuses on one-step-ahead inflation forecasts. Longer forecasting horizons may reveal different relationships between monetary policy, exchange rates and inflation.
+
+### 6.2 Next Steps
+
+The following extensions are proposed:
+
+1. Implement rolling-origin time-series validation to assess model stability across multiple forecast periods.
+2. Investigate longer repo rate transmission lags, including 12-, 18- and 24-month lags where statistically appropriate.
+3. Extend forecasting experiments to three-month and six-month horizons.
+4. Investigate additional macroeconomic variables, particularly oil prices and food inflation.
+5. Examine forecasting errors across different macroeconomic regimes.
+6. Compare additional time-series forecasting approaches.
+7. Develop an interactive Power BI dashboard presenting historical trends, econometric findings and forecasting performance.
+8. Expand documentation of data validation, model assumptions and research findings.
+
+---
+
+## 7. Conclusion
+
+SA Macroeconomic Intelligence demonstrates an integrated approach to macroeconomic data engineering and applied economic analysis using Microsoft Fabric.
+
+The project establishes a Medallion Lakehouse architecture that transforms historical South African macroeconomic data into structured analytical datasets for econometric investigation and inflation forecasting.
+
+The initial forecasting experiments reveal that a simple persistence baseline outperformed more complex supervised models when predicting one-month-ahead headline inflation across the selected test period.
+
+Although incorporating exchange rate and repo rate features did not improve predictive accuracy under the current specifications, the results provide a useful starting point for investigating longer-term transmission effects, alternative feature engineering approaches and additional macroeconomic variables.
+
+The project highlights the importance of combining reliable data engineering, statistical methodology and economic interpretation when developing analytical solutions for real-world macroeconomic questions.
+
+---
+
+## Author
+
+**Tebogo Lesedi**
+
+BSc Mathematical Sciences | Computer Science & Mathematics
+
+Interests: Data Engineering, Applied Economics, Econometrics, Data Science and Business Intelligence.
+
+[GitHub Profile](https://github.com/TebogoLesedi1)
+
+[Project Repository](https://github.com/TebogoLesedi1/SA-Macroeconomic-Intelligence)
+
+---
+
+*SA Macroeconomic Intelligence is an independent data engineering and economic research project investigating inflation, monetary policy and exchange rate movements in South Africa.*
