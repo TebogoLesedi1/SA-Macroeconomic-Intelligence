@@ -54,14 +54,14 @@ The project is currently focused on acquiring, validating and preparing historic
 | Component | Status |
 |---|---|
 | Project scope and research objectives | Completed |
-| CPI dataset acquisition | In Progress |
-| SARB repo rate dataset acquisition | In Progress |
-| ZAR/USD exchange rate dataset acquisition | In Progress |
+| CPI dataset acquisition | Completed |
+| SARB repo rate dataset acquisition | Completed |
+| ZAR/USD exchange rate dataset acquisition | Completed |
 | Historical data validation | In Progress |
-| Bronze Layer ingestion | In Progress |
-| Silver Layer transformations | Planned |
-| Gold Layer modelling | Planned |
-| Exploratory Data Analysis | Planned |
+| Bronze Layer ingestion | Completed |
+| Silver Layer transformations | Completed |
+| Gold Layer modelling | Completed |
+| Exploratory Data Analysis | In Process |
 | Econometric Analysis | Planned |
 | Inflation Forecasting | Planned |
 | Power BI Dashboard | Planned |
