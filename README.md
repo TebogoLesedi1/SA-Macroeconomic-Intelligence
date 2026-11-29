@@ -66,6 +66,8 @@ The project is currently focused on acquiring, validating and preparing historic
 | Inflation Forecasting | Planned |
 | Power BI Dashboard | Planned |
 
+![SA Macroeconomic Intelligence Pipeline — Microsoft Fabric Task Flow](image/work_flow/fabric_task_flow.png)
+
 ### Upcoming Milestones
 
 1. Complete historical dataset validation and standardisation.
