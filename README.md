@@ -501,6 +501,16 @@ Potential extensions include:
 
 ---
 
+## Project Report
+
+The project includes a technical and analytical report documenting the data engineering architecture, Medallion pipeline, econometric methodology and inflation forecasting experiments.
+
+The report presents the forecasting results across 61 chronological test observations, compares the performance of persistence, Ridge Regression and HistGradientBoostingRegressor models, and discusses the implications of incorporating exchange rate and monetary policy variables into short-term inflation forecasting.
+
+**Key finding:** A one-month inflation persistence baseline achieved the lowest forecasting error (MAE: 0.3082; RMSE: 0.4016), outperforming all evaluated supervised models.
+
+📄 **[Read the SA Macroeconomic Intelligence Project Report](reports)**
+
 ## Author
 
 **Tebogo Lesedi**
